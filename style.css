@@ -199,9 +199,9 @@ button:focus-visible, input:focus-visible, a:focus-visible, .file-picker:focus-w
 }
 #title {
   margin-bottom: 16px;
-  font-size: clamp(1.35rem, 3vw, 2.15rem);
-  line-height: 1.1;
-  letter-spacing: -.04em;
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  font-weight: 650;
+  line-height: 1.3;
 }
 #title:empty { display: none; }
 audio { display: block; width: 100%; height: 48px; }
