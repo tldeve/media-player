@@ -257,7 +257,8 @@ const newArchiveId=()=>crypto.getRandomValues(new Uint32Array(4)).join('-');
 
 let preparedAudio=null;
 let audioIndex=-1;
-function release(){preparedAudio=null;audioIndex=-1;cancelGap();clearMedia();audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;}
+function clearPreparedAudio(){preparedAudio?.controller.abort();preparedAudio=null;}
+function release(){clearPreparedAudio();audioIndex=-1;cancelGap();clearMedia();audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;}
 $('file').onchange=async()=>{
  const file=$('file').files[0];
  $('file-name').textContent=file?.name||'No file chosen';
@@ -308,28 +309,39 @@ function build(){tracks=indexTracks(entries);const g=groups.get(activeId);if(g)g
 $('unlock').onsubmit=async ev=>{ev.preventDefault();const token=++serial;const p=$('password').value;$('password').value='';status('Checking the password…');try{const e=entries.find(e=>!e.directory&&e.encrypted)||entries.find(e=>!e.directory);if(e){if(e.uncompressedSize>200*1024*1024)throw Error();await e.getData(new zip.BlobWriter(),{password:p,checkSignature:true});}if(token!==serial)return;password=p;const group=groups.get(activeId);if(group)group.password=p;$('unlock').hidden=true;build();
 await remember(p,token);}catch{if(token!==serial)return;status('Incorrect password, or the ZIP is unsupported or damaged. Try again.');$('password').focus();}};
 function time(s){return s.trim().replace(',','.').split(':').reduce((n,v)=>n*60+Number(v),0);}
-function readTrackAudio(track,secret){
+function readTrackAudio(track,secret,signal){
  if(track.e.uncompressedSize>200*1024*1024)throw Error('The track exceeds 200 MB.');
- return track.e.getData(new zip.BlobWriter(),{password:secret,checkSignature:true});
+ return track.e.getData(new zip.BlobWriter(),{password:secret,checkSignature:true,signal});
 }
 function prepareNextAudio(){
+ clearPreparedAudio();
  const next=tracks[current+1];
  if(!next||next.key!==tracks[current]?.key||!(next.e.uncompressedSize<=8*1024*1024))return;
  const secret=password;
- preparedAudio={track:next,blob:Promise.resolve().then(()=>readTrackAudio(next,secret)).catch(()=>null)};
+ const controller=new AbortController();
+ const prepared={track:next,controller,ready:null,blob:null};
+ preparedAudio=prepared;
+ prepared.blob=Promise.resolve().then(()=>readTrackAudio(next,secret,controller.signal)).then(blob=>{
+  if(preparedAudio===prepared&&!controller.signal.aborted)prepared.ready=blob;
+  return controller.signal.aborted?null:blob;
+ }).catch(()=>null);
 }
 async function play(i,position=0,continuing=false){
  const track=tracks[i];
- const prefetched=preparedAudio?.track===track?preparedAudio.blob:null;
+ const prepared=preparedAudio?.track===track?preparedAudio:null;
+ const prefetched=prepared?.blob;
+ const ready=prepared?.ready;
  const secret=password;
  completedPlays=0;saveProgress();$('resume').hidden=true;const token=++serial;
- if(continuing){preparedAudio=null;cancelGap();}else release();
+ if(prepared)preparedAudio=null;
+ if(continuing){clearPreparedAudio();cancelGap();}else release();
  current=i;
 revealCurrentTrack();
  cues=[];plain='';$('subtitle').textContent='Loading subtitles…';$('title').textContent=track.name;
  status('Decrypting audio…');
  let blob;
- try {blob=(prefetched?await prefetched:null)||await readTrackAudio(track,secret);}
+ // A ready successor must reach audio.play() in the ended event task.
+ try {blob=ready||(prefetched?await prefetched:null)||await readTrackAudio(track,secret);}
  catch(e){
   if(token!==serial)return;
   release();
