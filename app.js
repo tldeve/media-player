@@ -4,9 +4,20 @@ let reader,entries=[],tracks=[],password='',url,serial=0,current=-1,cues=[],plai
 let savedId=null, storageEpoch=0, lastSave=0;
 const groups=new Map(); let activeId=null;
 let selectedId=null;
-function selectLibrary(id){selectedId=id;drawGroups();const g=groups.get(id);if(g&&!g.tracks)void loadGroupIndex(g);}
-function drawGroups(){const nav=$('zip-list'),host=$('library');nav.replaceChildren();host.replaceChildren();for(const g of groups.values()){const b=document.createElement('button');b.textContent=g.name;b.dataset.zipId=g.id;b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-pressed',String(g.id===selectedId));b.onclick=()=>selectLibrary(g.id);nav.append(b);}const g=groups.get(selectedId);$('zip-status').textContent=g?.error||(g?.loading?'Loading playlist…':g?.tracks?(g.saved?'Remembered ZIP':'Session ZIP')+' · '+g.tracks.length+' tracks':'');if(!g)return;const page=g.page||0;for(const [i,t] of (g.tracks||[]).entries()){if(i<page*50||i>=(page+1)*50)continue;const b=document.createElement('button');b.textContent=t.key+' / '+t.name;b.dataset.track=i;b.dataset.group=g.id;if(g.id===activeId&&i===current)b.setAttribute('aria-current','true');b.onclick=async()=>{if(activeId!==g.id)await activate(g.id,false);if(activeId===g.id)await play(i);};host.append(b);}if(g.tracks?.length>50){const label=document.createElement('p');label.textContent='Page '+(page+1)+' of '+Math.ceil(g.tracks.length/50);host.append(label);for(const [label,delta] of [['Previous page',-1],['Next page',1]]){const b=document.createElement('button');b.textContent=label;b.disabled=page+delta<0||(page+delta)*50>=g.tracks.length;b.onclick=()=>{g.page=page+delta;drawGroups();};host.append(b);}}}
-async function activate(id,restore=true){saveProgress();const g=groups.get(id);if(!g||g.deleting)return;if(id===activeId)return;const token=++serial;$('unlock').hidden=true;$('resume').hidden=true;activeId=null;savedId=null;release();current=-1;tracks=[];drawGroups();status('Opening ZIP…');try{let record=g;if(!g.archive){record=await storage((st,done)=>{const r=st.get('zip:'+id);r.onsuccess=()=>done(r.result);});}if(token!==serial||!groups.has(id))return;if(!(record?.archive instanceof Blob))throw Error();const next=new zip.ZipReader(new zip.BlobReader(record.archive),{filenameEncoding:'utf-8'});const list=await next.getEntries();if(token!==serial||!groups.has(id)){await next.close();return;}if(reader)reader.close().catch(()=>{});reader=next;$('title').textContent='';$('subtitle').textContent='Select a track to see its subtitles.';entries=list;password=record.password||'';activeId=id;savedId=g.saved?id:null;g.archive=record.archive;$('file-name').textContent=g.name;if(record.password!==undefined){build();const i=tracks.findIndex(t=>t.e.filename===g.progress?.path);if(restore&&i>=0)await play(i,g.progress.position||0);}else{$('unlock').hidden=false;status('');drawGroups();}}catch{if(token===serial)status('Could not open this ZIP. It may be damaged or unavailable.');}}
+function selectLibrary(id){
+ selectedId=id;
+ drawGroups();
+ const g=groups.get(id);
+ if(g?.archive&&g.password===undefined){
+  if(id===activeId)$('unlock').hidden=false;
+  else void activate(id,false);
+  return;
+ }
+ $('unlock').hidden=true;
+ if(g&&!g.tracks)void loadGroupIndex(g);
+}
+function drawGroups(){const nav=$('zip-list'),host=$('library');nav.replaceChildren();host.replaceChildren();for(const g of groups.values()){const b=document.createElement('button');b.textContent=g.name.split('/').pop();if(b.textContent!==g.name){b.title=g.name;b.setAttribute('aria-label',g.name);}b.dataset.zipId=g.id;b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-pressed',String(g.id===selectedId));b.onclick=()=>selectLibrary(g.id);nav.append(b);}const g=groups.get(selectedId);$('zip-status').textContent=g?.error||(g?.loading?'Loading playlist…':g?.tracks?(g.saved?'Remembered ZIP':'Session ZIP')+' · '+g.tracks.length+' tracks':'');if(!g)return;const page=g.page||0;for(const [i,t] of (g.tracks||[]).entries()){if(i<page*50||i>=(page+1)*50)continue;const b=document.createElement('button');b.textContent=t.key+' / '+t.name;b.dataset.track=i;b.dataset.group=g.id;if(g.id===activeId&&i===current)b.setAttribute('aria-current','true');b.onclick=async()=>{if(activeId!==g.id)await activate(g.id,false);if(activeId===g.id)await play(i);};host.append(b);}if(g.tracks?.length>50){const label=document.createElement('p');label.textContent='Page '+(page+1)+' of '+Math.ceil(g.tracks.length/50);host.append(label);for(const [label,delta] of [['Previous page',-1],['Next page',1]]){const b=document.createElement('button');b.textContent=label;b.disabled=page+delta<0||(page+delta)*50>=g.tracks.length;b.onclick=()=>{g.page=page+delta;drawGroups();};host.append(b);}}}
+async function activate(id,restore=true){saveProgress();const g=groups.get(id);if(!g||g.deleting)return;if(id===activeId)return;const token=++serial;$('unlock').hidden=true;$('resume').hidden=true;activeId=null;savedId=null;release();current=-1;tracks=[];drawGroups();status('Opening ZIP…');try{let record=g;if(!g.archive){record=await storage((st,done)=>{const r=st.get('zip:'+id);r.onsuccess=()=>done(r.result);});}if(token!==serial||!groups.has(id))return;if(!(record?.archive instanceof Blob))throw Error();const next=new zip.ZipReader(new zip.BlobReader(record.archive),{filenameEncoding:'utf-8'});const list=await next.getEntries();if(token!==serial||!groups.has(id)){await next.close();return;}if(reader)reader.close().catch(()=>{});reader=next;$('title').textContent='';$('subtitle').textContent='Select a track to see its subtitles.';entries=list;password=record.password||'';activeId=id;savedId=g.saved?id:null;g.archive=record.archive;$('file-name').textContent=g.name;if(record.password!==undefined){build();if(!g.saved&&record.password==='')void remember('',token);const i=tracks.findIndex(t=>t.e.filename===g.progress?.path);if(restore&&i>=0)await play(i,g.progress.position||0);}else{$('unlock').hidden=selectedId!==id;status('');drawGroups();}}catch{if(token===serial)status('Could not open this ZIP. It may be damaged or unavailable.');}}
 async function loadGroupIndex(g){
  if(g.loading||g.tracks)return;
  g.loading=true;delete g.error;drawGroups();
@@ -164,9 +175,49 @@ function release(){cancelGap();clearMedia();audio.pause();audio.removeAttribute(
 $('file').onchange=async()=>{
  const file=$('file').files[0];
  $('file-name').textContent=file?.name||'No file chosen';
- if(!file)return;saveProgress();const id=newArchiveId();groups.set(id,{id,name:file.name,archive:file,saved:false});selectedId=id;await activate(id);};
+ if(!file)return;$('folder-status').textContent='';saveProgress();const id=newArchiveId();groups.set(id,{id,name:file.name,archive:file,saved:false});selectedId=id;await activate(id);};
+const folderInput = $('folder');
+let folderScan = 0;
+$('folder-picker').hidden = !('webkitdirectory' in folderInput);
+
+folderInput.onchange = async () => {
+ const files = Array.from(folderInput.files)
+  .filter(file => /\.zip$/i.test(file.name))
+  .sort((a,b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name,undefined,{numeric:true}));
+ folderInput.value = '';
+ const scan = ++folderScan;
+ const output = $('folder-status');
+ output.textContent = 'Scanning folder…';
+ const matches = [];
+ for (const file of files) {
+  if (scan !== folderScan) return;
+  let zipReader;
+  try {
+   zipReader = new zip.ZipReader(new zip.BlobReader(file),{filenameEncoding:'utf-8'});
+   const list = await zipReader.getEntries();
+   if (list.some(entry => isAudioEntry(entry) && entry.uncompressedSize <= 200*1024*1024)) {
+    const name = file.webkitRelativePath || file.name;
+    const encrypted = list.some(entry => !entry.directory && entry.encrypted);
+    matches.push({id:newArchiveId(),name,archive:file,saved:false,password:encrypted?undefined:''});
+   }
+  } catch {
+   // An unreadable ZIP should not prevent the other files from being scanned.
+  } finally {
+   if (zipReader) await zipReader.close().catch(()=>{});
+  }
+ }
+ if (scan !== folderScan) return;
+ for (const group of matches) groups.set(group.id,group);
+ output.textContent = matches.length
+  ? `Added ${matches.length} ${matches.length===1?'ZIP':'ZIPs'} from folder.`
+  : 'No ZIPs with supported audio found.';
+ if (matches.length && !groups.has(selectedId)) selectLibrary(matches[0].id);
+ else drawGroups();
+};
+
 function stem(s){return s.replace(/\.[^.]+$/,'');}
-function indexTracks(entries){return entries.filter(e=>!e.directory&&/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(e.filename)).map(e=>{const p=e.filename.split('/');const i=p.findIndex(x=>/^(Stories|Radio)$/i.test(x));return {e,key:i>0?p[i-1]+' / '+p[i]:'Other',name:p.slice(i>=0?i+1:0).join('/')};}).sort((a,b)=>(a.key+'/'+a.name).localeCompare(b.key+'/'+b.name,undefined,{numeric:true}));}
+const isAudioEntry = e=>!e.directory&&/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(e.filename);
+function indexTracks(entries){return entries.filter(isAudioEntry).map(e=>{const p=e.filename.split('/');const i=p.findIndex(x=>/^(Stories|Radio)$/i.test(x));return {e,key:i>0?p[i-1]+' / '+p[i]:'Other',name:p.slice(i>=0?i+1:0).join('/')};}).sort((a,b)=>(a.key+'/'+a.name).localeCompare(b.key+'/'+b.name,undefined,{numeric:true}));}
 function build(){tracks=indexTracks(entries);const g=groups.get(activeId);if(g)g.tracks=tracks;drawGroups();status(tracks.length?'':'No supported audio files found.');}
 $('unlock').onsubmit=async ev=>{ev.preventDefault();const token=++serial;const p=$('password').value;$('password').value='';status('Checking the password…');try{const e=entries.find(e=>!e.directory&&e.encrypted)||entries.find(e=>!e.directory);if(e){if(e.uncompressedSize>200*1024*1024)throw Error();await e.getData(new zip.BlobWriter(),{password:p,checkSignature:true});}if(token!==serial)return;password=p;const group=groups.get(activeId);if(group)group.password=p;$('unlock').hidden=true;build();
 await remember(p,token);}catch{if(token!==serial)return;status('Incorrect password, or the ZIP is unsupported or damaged. Try again.');$('password').focus();}};

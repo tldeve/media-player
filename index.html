@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#11101a">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=41">
   <title>Media Player</title>
 </head>
 <body>
@@ -17,8 +17,13 @@
               <span>Choose ZIP</span>
               <input id="file" type="file" accept=".zip,application/zip" aria-describedby="file-name">
             </label>
+            <label class="file-picker folder-picker" id="folder-picker" hidden>
+              <span>Choose Folder</span>
+              <input id="folder" type="file" webkitdirectory aria-describedby="folder-status">
+            </label>
             <span id="file-name" aria-live="polite">No file chosen</span>
           </div>
+          <p id="folder-status" role="status"></p>
           <form id="unlock" hidden>
             <input id="password" type="password" aria-label="ZIP password" autocomplete="off" required>
             <button class="primary">Unlock library</button>
@@ -47,6 +52,6 @@
     <button id="delete-zip" type="button" role="menuitem">Delete ZIP</button>
   </div>
   <script src="vendor/zip-full.min.js"></script>
-  <script src="app.js?v=40"></script>
+  <script src="app.js?v=41"></script>
 </body>
 </html>

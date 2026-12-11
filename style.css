@@ -97,6 +97,8 @@ button:focus-visible, input:focus-visible, a:focus-visible, .file-picker:focus-w
   background: #14131e;
 }
 .file-picker { position: relative; }
+.folder-picker { background: #252337; border-color: var(--line); color: inherit; }
+.folder-picker:hover { background: #34304a; }
 .file-picker input {
   position: absolute;
   inset: 0;
@@ -136,11 +138,11 @@ button:focus-visible, input:focus-visible, a:focus-visible, .file-picker:focus-w
   background: #11101a;
   color: inherit;
 }
-#status {
+#status, #folder-status {
   color: var(--muted);
   font-size: .875rem;
 }
-#status:not(:empty) { margin-top: 13px; }
+#status:not(:empty), #folder-status:not(:empty) { margin-top: 13px; }
 .quiet {
   margin-top: 7px;
   padding-inline: 0;
