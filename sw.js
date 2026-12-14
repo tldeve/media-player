@@ -1,6 +1,6 @@
-const CACHE = 'personal-audio-v51';
+const CACHE = 'personal-audio-v52';
 const PAGES = ['./', './index.html'];
-const APP = [...PAGES, './style.css?v=51', './app.js?v=50', './manifest.json', './icon.svg', './vendor/zip-full.min.js'];
+const APP = [...PAGES, './style.css?v=52', './app.js?v=50', './manifest.json', './icon.svg', './vendor/zip-full.min.js'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP)).then(() => self.skipWaiting()));
