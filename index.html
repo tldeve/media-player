@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#11101a">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=47">
   <title>Media Player</title>
 </head>
 <body>
   <main>
-    <div class="workspace">
+    <div class="workspace" id="controls" tabindex="-1" hidden>
         <section class="card archive-card" aria-label="ZIP file">
           <div class="file-upload">
             <label class="file-picker">
@@ -41,17 +41,17 @@
           <div class="transport">
             <button id="back">−5 sec</button>
             <button id="forward">+5 sec</button>
-            <button id="toggle" aria-pressed="true">Toggle subtitles</button>
+            <button id="toggle" aria-pressed="false">Toggle subtitles</button>
           </div>
-          <pre id="subtitle">Select a track to see its subtitles.</pre>
         </section>
     </div>
-
+    <pre id="subtitle" hidden>Select a track to see its subtitles.</pre>
+    <button id="show-controls" type="button" aria-controls="subtitle controls" aria-label="Click three times with a mouse for subtitles or activate five times for player controls"></button>
   </main>
   <div id="zip-menu" role="menu" aria-label="ZIP actions" hidden>
     <button id="delete-zip" type="button" role="menuitem">Delete ZIP</button>
   </div>
   <script src="vendor/zip-full.min.js"></script>
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>
