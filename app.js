@@ -6,15 +6,20 @@ const groups=new Map(); let activeId=null;
 let selectedId=null;
 const tracksPerPage=50;
 const controls=$('controls');
+const subtitles=$('subtitle');
 const showControlsButton=$('show-controls');
 const controlsTimeout=30000;
+const subtitleTimeout=10000;
 const subtitleClickCount=3;
 const revealClickCount=5;
 let controlsTimer;
 let controlsDeadline=0;
+let subtitleTimer;
+let subtitleDeadline=0;
 let revealClicks=0;
 let subtitleClicks=0;
 let revealPointerType='';
+let blockedPlaybackToken=null;
 
 function hideControls(){
  const focused=document.activeElement;
@@ -41,13 +46,19 @@ function showControls(){
 }
 
 function setSubtitlesVisible(visible){
- $('subtitle').hidden=!visible;
+ clearTimeout(subtitleTimer);
+ subtitles.hidden=!visible;
  $('toggle').setAttribute('aria-pressed',String(visible));
+ if(visible){
+  subtitleDeadline=Date.now()+subtitleTimeout;
+  subtitleTimer=setTimeout(()=>setSubtitlesVisible(false),subtitleTimeout);
+ }else subtitleClicks=0;
 }
 
 showControlsButton.onpointerdown=event=>{revealPointerType=event.pointerType;};
 showControlsButton.onclick=event=>{
  if(!controls.hidden)return;
+ if(blockedPlaybackToken===serial&&audio.paused)void resumePlayback();
  const pointerType=event.pointerType||(event.detail>0?revealPointerType:'');
  revealPointerType='';
  revealClicks++;
@@ -60,7 +71,10 @@ for(const event of ['pointerdown','keydown']){
 }
 for(const event of ['input','change'])controls.addEventListener(event,refreshControlsTimeout);
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&!controls.hidden&&Date.now()>=controlsDeadline)hideControls();
+ if(document.hidden)return;
+ const now=Date.now();
+ if(!subtitles.hidden&&now>=subtitleDeadline)setSubtitlesVisible(false);
+ if(!controls.hidden&&now>=controlsDeadline)hideControls();
 });
 function selectLibrary(id){
  selectedId=id;
@@ -315,7 +329,7 @@ const newArchiveId=()=>crypto.getRandomValues(new Uint32Array(4)).join('-');
 let preparedAudio=null;
 let audioIndex=-1;
 function clearPreparedAudio(){preparedAudio?.controller.abort();preparedAudio=null;}
-function release(){clearPreparedAudio();audioIndex=-1;cancelGap();clearMedia();audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;}
+function release(){blockedPlaybackToken=null;clearPreparedAudio();audioIndex=-1;cancelGap();clearMedia();audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;}
 $('file').onchange=async()=>{
  const file=$('file').files[0];
  $('file-name').textContent=file?.name||'No file chosen';
@@ -416,8 +430,9 @@ revealCurrentTrack();
  setMedia(track);
  const playback=audio.play().then(()=>{
   if(token===serial)status('Playing');
- }).catch(()=>{
+ }).catch(error=>{
   if(token!==serial)return;
+  if(error.name==='NotAllowedError')blockedPlaybackToken=token;
   $('resume').hidden=false;
   status('Playback position restored. Select Resume playback to continue.');
  });
@@ -442,7 +457,11 @@ revealCurrentTrack();
  await playback;
 }
 function render(){$('subtitle').textContent=plain||cues.filter(c=>audio.currentTime>=c.a&&audio.currentTime<c.b).map(c=>c.text).join('\n')||'No subtitles at this position';}
-audio.onpause=()=>{if(audio.src)status('Paused');};audio.onplaying=()=>status('Playing');audio.ontimeupdate=render;audio.onseeked=render;audio.onended=naturalEnd;audio.onerror=()=>status('This browser cannot play this audio format. Try MP3 or WAV.');$('back').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-5);$('forward').onclick=()=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+5);};$('toggle').onclick=()=>setSubtitlesVisible($('subtitle').hidden);
+audio.onpause=()=>{if(audio.src)status('Paused');};audio.onplaying=()=>{
+ blockedPlaybackToken=null;
+ $('resume').hidden=true;
+ status('Playing');
+};audio.ontimeupdate=render;audio.onseeked=render;audio.onended=naturalEnd;audio.onerror=()=>status('This browser cannot play this audio format. Try MP3 or WAV.');$('back').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-5);$('forward').onclick=()=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+5);};$('toggle').onclick=()=>setSubtitlesVisible($('subtitle').hidden);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline setup failed:',error));
 
 function database(){return new Promise((resolve,reject)=>{const r=indexedDB.open('personal-zip',1);r.onupgradeneeded=()=>r.result.createObjectStore('library');r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
@@ -466,7 +485,12 @@ async function remember(p,token){
  }
 }
 function saveProgress(){if(!audio.getAttribute('src')||!activeId||audioIndex!==current||current<0||!tracks[current])return;const g=groups.get(activeId);if(!g||g.deleting)return;g.progress={path:tracks[current].e.filename,position:audio.currentTime};if(!g.saved)return;const meta={id:g.id,name:g.name,progress:{...g.progress}};storage(st=>{st.put(meta,'meta:'+g.id);st.put(g.id,'recent');}).catch(()=>status('Could not save playback progress. Browser storage is unavailable.'));}
-$('resume').onclick=()=>audio.play().then(()=>{$('resume').hidden=true;}).catch(()=>status('Use the audio controls to resume playback.'));
+async function resumePlayback(){
+ const token=serial;
+ try{await audio.play();}
+ catch{if(token===serial)status('Use the audio controls to resume playback.');}
+}
+$('resume').onclick=resumePlayback;
 for(const event of ['pause','seeked'])audio.addEventListener(event,saveProgress);
 audio.addEventListener('timeupdate',()=>{if(Date.now()-lastSave>5000){lastSave=Date.now();saveProgress();}});
 addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',saveProgress);
