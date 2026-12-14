@@ -234,6 +234,25 @@ main:has(#controls[hidden]) #subtitle {
   background: transparent;
   text-align: center;
 }
+.idle-page {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-content: center;
+  background: #fff;
+  color: #202124;
+  text-align: center;
+}
+#controls[hidden] ~ #subtitle[hidden] + .idle-page { display: grid; }
+.idle-page h1 {
+  margin: 0;
+  font-size: clamp(3rem, 10vw, 5rem);
+  line-height: 1;
+}
+.idle-page p {
+  margin: .75rem 0 0;
+  color: #5f6368;
+}
 #show-controls {
   position: fixed;
   z-index: 2;
