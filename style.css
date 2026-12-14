@@ -223,6 +223,29 @@ audio { display: block; width: 100%; height: 48px; }
   white-space: pre-wrap;
 }
 
+main:has(#controls[hidden]) {
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+}
+main:has(#controls[hidden]) #subtitle {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+#show-controls {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+#show-controls:focus-visible { outline-offset: -4px; }
+
 
 @media (max-width: 720px) {
   html { scroll-padding-top: calc(70px + env(safe-area-inset-top)); }
