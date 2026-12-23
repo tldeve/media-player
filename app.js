@@ -18,7 +18,7 @@ let subtitleDeadline=0;
 let revealClicks=0;
 let subtitleClicks=0;
 let revealPointerType='';
-let blockedPlaybackToken=null;
+let resumeOnTapToken=null;
 
 function hideControls(){
  const focused=document.activeElement;
@@ -57,7 +57,7 @@ function setSubtitlesVisible(visible){
 showControlsButton.onpointerdown=event=>{revealPointerType=event.pointerType;};
 showControlsButton.onclick=event=>{
  if(!controls.hidden)return;
- if(blockedPlaybackToken===serial&&audio.paused)void resumePlayback();
+ if(resumeOnTapToken===serial&&!audio.error&&!gapWait&&playbackState()==='paused')void resumePlayback();
  const pointerType=event.pointerType||(event.detail>0?revealPointerType:'');
  revealPointerType='';
  revealClicks++;
@@ -307,7 +307,7 @@ let preparedAudio=null;
 let audioIndex=-1;
 function clearPreparedAudio(){preparedAudio?.controller.abort();preparedAudio=null;}
 function release(){
- blockedPlaybackToken=null;
+ resumeOnTapToken=null;
  stopBackgroundQueue();
  clearPreparedAudio();
  audioIndex=-1;
@@ -421,6 +421,7 @@ revealCurrentTrack();
  audioIndex=i;
  if(previousUrl)URL.revokeObjectURL(previousUrl);
  setMedia(track);
+ if(pausedStatus==='Paused')resumeOnTapToken=token;
  if(pausedStatus)status(pausedStatus);
  const playback=pausedStatus?null:resumePlayback();
  prepareNextAudio();
@@ -445,11 +446,14 @@ revealCurrentTrack();
 }
 function render(){$('subtitle').textContent=plain||cues.filter(c=>audio.currentTime>=c.a&&audio.currentTime<c.b).map(c=>c.text).join('\n')||'No subtitles at this position';}
 audio.onpause=()=>{
- if(!audio.ended&&audio.getAttribute('src'))status('Paused');
+ if(!audio.ended&&audio.getAttribute('src')){
+  resumeOnTapToken=serial;
+  status('Paused');
+ }
 };
 audio.onplaying=()=>{
  if(gapWait)cancelGap();
- blockedPlaybackToken=null;
+ resumeOnTapToken=null;
  $('resume').hidden=true;
  status('Playing');
 };audio.ontimeupdate=render;audio.onseeked=render;audio.onended=naturalEnd;audio.onerror=()=>status('This browser cannot play this audio format. Try MP3 or WAV.');$('back').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-5);$('forward').onclick=()=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+5);};$('toggle').onclick=()=>setSubtitlesVisible($('subtitle').hidden);
@@ -491,7 +495,7 @@ async function resumePlayback(){
  try{await audio.play();}
  catch(error){
   if(token!==serial||error.name==='AbortError'||audio.error)return;
-  if(error.name==='NotAllowedError')blockedPlaybackToken=token;
+  if(error.name==='NotAllowedError')resumeOnTapToken=token;
   $('resume').hidden=false;
   status('Select Resume playback to continue.');
  }
