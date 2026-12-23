@@ -4,7 +4,6 @@ let reader,entries=[],tracks=[],password='',url,serial=0,current=-1,cues=[],plai
 let savedId=null, storageEpoch=0, lastSave=0;
 const groups=new Map(); let activeId=null;
 let selectedId=null;
-const tracksPerPage=50;
 const controls=$('controls');
 const subtitles=$('subtitle');
 const showControlsButton=$('show-controls');
@@ -93,12 +92,10 @@ function drawGroups(){
  const nav=$('zip-list');
  const list=$('library');
  const group=groups.get(selectedId);
- const page=group?.page||0;
- const scrollTop=list.dataset.zipId===group?.id&&list.dataset.page===String(page)?list.scrollTop:0;
+ const scrollTop=list.dataset.zipId===group?.id?list.scrollTop:0;
  nav.replaceChildren();
  list.replaceChildren();
  list.dataset.zipId=group?.id||'';
- list.dataset.page=String(page);
 
  for(const item of groups.values()){
   const button=document.createElement('button');
@@ -119,9 +116,7 @@ function drawGroups(){
   :group?.tracks?(group.saved?'Remembered ZIP':'Session ZIP')+' · '+group.tracks.length+' tracks':'');
  if(!group?.tracks)return;
 
- const start=page*tracksPerPage;
- for(const [offset,track] of group.tracks.slice(start,start+tracksPerPage).entries()){
-  const index=start+offset;
+ for(const [index,track] of group.tracks.entries()){
   const button=document.createElement('button');
   button.textContent=track.key+' / '+track.name;
   button.dataset.track=index;
@@ -134,30 +129,12 @@ function drawGroups(){
   list.append(button);
  }
 
- if(group.tracks.length>tracksPerPage){
-  const label=document.createElement('p');
-  label.textContent='Page '+(page+1)+' of '+Math.ceil(group.tracks.length/tracksPerPage);
-  list.append(label);
-  for(const [label,delta] of [['Previous page',-1],['Next page',1]]){
-   const button=document.createElement('button');
-   button.textContent=label;
-   const destination=page+delta;
-   button.disabled=destination<0||destination*tracksPerPage>=group.tracks.length;
-   button.onclick=()=>{group.page=destination;drawGroups();};
-   list.append(button);
-  }
- }
  list.scrollTop=scrollTop;
 }
 
 function revealCurrentTrack(){
  const group=groups.get(activeId);
  if(activeId!==selectedId||!group?.tracks?.[current])return;
- const page=Math.floor(current/tracksPerPage);
- if((group.page||0)!==page){
-  group.page=page;
-  drawGroups();
- }
  const list=$('library');
  const button=list.querySelector(`[data-track="${current}"]`);
  if(!button)return;
